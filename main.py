@@ -35,7 +35,8 @@ def on_batch(state, batch):
         ranked = []
         for symbol in state.symbols:
             closes = close_history.get(symbol, [])
-            if len(closes) < 13:
+            # Require 25 closes so both momentum legs use the full 24-hour lookback.
+            if len(closes) < 25:
                 continue
             m12 = math.log(closes[-1] / closes[-13])
             l2 = min(24, len(closes) - 1)
@@ -43,7 +44,8 @@ def on_batch(state, batch):
             score = 0.5 * m12 + 0.5 * m24
             ranked.append((score, symbol))
         ranked.sort(key=lambda item: (-item[0], item[1]))
-        targets = {symbol: score for score, symbol in ranked if score > 0}
+        # Keep only real trends above the round-trip fee and price-impact buffer.
+        targets = {symbol: score for score, symbol in ranked if score > 0.01}
         targets = dict(list(targets.items())[:3])
 
         # Remove holdings outside the target set; sells never finance buys this bar.
